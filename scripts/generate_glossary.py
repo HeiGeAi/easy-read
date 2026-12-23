@@ -14,8 +14,10 @@ Arguments:
 
 import html
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -109,7 +111,7 @@ def validate_data(data):
     return errors
 
 
-def generate_html(data, template_path, output_path):
+def generate_html(data, template_path, output_path, source_stat=None):
     """Generate HTML from template and data."""
 
     # Read template — friendly error instead of a bare traceback
@@ -205,9 +207,26 @@ def generate_html(data, template_path, output_path):
 
     # Write output — friendly errors instead of a bare traceback
     try:
+        if output_path.is_symlink() or (output_path.exists() and (
+            not output_path.is_file() or output_path.samefile(template_path)
+            or (source_stat is not None and os.path.samestat(source_stat, output_path.stat()))
+        )):
+            print("错误：输出必须是独立的普通文件，不能覆盖输入词库或模板。", file=sys.stderr)
+            sys.exit(1)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(output_path, 'w', encoding='utf-8') as f:
-            f.write(output_html)
+        tmp = tempfile.NamedTemporaryFile(
+            dir=output_path.parent, mode='w', encoding='utf-8', delete=False
+        )
+        try:
+            with tmp:
+                tmp.write(output_html)
+            os.replace(tmp.name, output_path)
+        except BaseException:
+            try:
+                os.unlink(tmp.name)
+            except FileNotFoundError:
+                pass
+            raise
     except PermissionError:
         print("错误: 没有写入权限 — %s" % output_path, file=sys.stderr)
         sys.exit(1)
@@ -308,11 +327,16 @@ def main():
                 sys.stdin.reconfigure(encoding='utf-8-sig')
             except (AttributeError, ValueError):
                 pass
+            try:
+                source_stat = os.fstat(sys.stdin.fileno())
+            except (AttributeError, OSError):
+                source_stat = None  # In-memory streams have no file identity.
             data = json.load(sys.stdin)
         else:
             data_path = Path(data_arg)
             # utf-8-sig transparently handles BOM-prefixed files (Windows editors)
             with open(data_path, 'r', encoding='utf-8-sig') as f:
+                source_stat = os.fstat(f.fileno())
                 data = json.load(f)
     except json.JSONDecodeError as e:
         source = 'stdin' if data_arg == '-' else data_arg
@@ -330,7 +354,7 @@ def main():
         sys.exit(1)
 
     # Generate HTML
-    result = generate_html(data, template_path, output_path)
+    result = generate_html(data, template_path, output_path, source_stat)
     print("Generated: %s" % result)
 
 

@@ -197,6 +197,8 @@ git clone https://github.com/HeiGeAi/easy-read.git
 
 告诉你的 Agent："读 `easy-read/SKILL.md`，按里面的流程处理这篇文章"。
 
+输出 HTML 请使用独立的普通文件。脚本拒绝覆盖输入词库、模板和符号链接，成功写完后才替换旧的输出文件。
+
 工作流：Agent 读 SKILL.md → 分析文章 → 生成 JSON → 调 Python 脚本 → 输出 HTML。
 </details>
 
@@ -488,6 +490,8 @@ git clone https://github.com/HeiGeAi/easy-read.git
 ```
 
 Tell your agent: "Read `easy-read/SKILL.md` and follow the workflow to process this article."
+
+Use a separate regular file for HTML. The script rejects the source, template and symbolic links as destinations and replaces an existing output only after writing succeeds.
 
 Flow: Agent reads SKILL.md → analyzes article → generates JSON → runs Python script → outputs HTML.
 </details>
